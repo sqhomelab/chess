@@ -1,0 +1,20 @@
+# venv
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Env / secrets
+.env
+*.env
+
+# OS
+.DS_Store
+
+# Local data (Postgres runs in a container, but just in case)
+*.pgdata/
+*.sqlite3
