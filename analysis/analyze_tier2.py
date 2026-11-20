@@ -23,8 +23,15 @@ def get_conn():
 def get_target_games(conn):
     cur = conn.cursor()
     cur.execute("""
-        SELECT id, pgn FROM games
-        ORDER BY played_at DESC
+        SELECT g.id, g.pgn FROM games g
+        WHERE EXISTS (
+            SELECT 1 FROM moves m
+            WHERE m.game_id = g.id
+              AND NOT EXISTS (
+                  SELECT 1 FROM move_analysis a
+                  WHERE a.move_id = m.id AND a.tier = 2)
+        )
+        ORDER BY g.played_at DESC
         LIMIT %s
     """, (GAME_LIMIT,))
     return cur.fetchall()
@@ -88,7 +95,7 @@ def update_checkpoint(conn, game_id):
 def main():
     conn = get_conn()
     engine = chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH)
-    engine.configure({"Threads": 2, "Hash": 512})
+    engine.configure({"Threads": 1, "Hash": 128})
 
     games = get_target_games(conn)
     print(f"Analyzing {len(games)} games at tier {TIER}, depth {DEPTH}.")

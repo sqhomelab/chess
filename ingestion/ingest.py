@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import time
 import os
 import requests
 import chess.pgn
@@ -26,9 +27,15 @@ def get_archive_months():
     return r.json()["archives"]
 
 def fetch_month(archive_url):
-    r = requests.get(archive_url, headers=HEADERS, timeout=30)
+    for attempt in range(5):
+        r = requests.get(archive_url, headers=HEADERS, timeout=30)
+        if r.status_code == 429 or r.status_code >= 500:
+            time.sleep(5 * (attempt + 1))
+            continue
+        r.raise_for_status()
+        return r.json().get("games", [])
     r.raise_for_status()
-    return r.json().get("games", [])
+    return []
 
 def insert_game_and_moves(cur, game_json):
     pgn_text = game_json.get("pgn")
@@ -100,8 +107,9 @@ def run_full(conn):
 
 def run_incremental(conn):
     months = get_archive_months()
-    current_month_url = months[-1]
-    games = fetch_month(current_month_url)
+    games = []
+    for url in months[-2:]:
+        games += fetch_month(url)
     cur = conn.cursor()
     inserted = 0
     for g in games:

@@ -67,7 +67,7 @@ def backfill():
     conn.autocommit = False
     cur = conn.cursor()
 
-    cur.execute("SELECT id, pgn FROM games ORDER BY id")
+    cur.execute("SELECT id, pgn FROM games g WHERE EXISTS (SELECT 1 FROM moves m WHERE m.game_id = g.id AND m.clock_seconds IS NULL) ORDER BY id")
     games = cur.fetchall()
     total = len(games)
     print(f"Loaded {total} games from database.")
