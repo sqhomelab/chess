@@ -1,0 +1,7 @@
+services:
+  dashboard:
+    build: /home/xlt/chess-analytics/dashboard
+    container_name: chess-dashboard
+    network_mode: host
+    restart: unless-stopped
+    env_file: .env
