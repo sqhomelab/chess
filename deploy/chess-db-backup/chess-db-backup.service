@@ -1,0 +1,6 @@
+[Unit]
+Description=Chess DB restic backup
+
+[Service]
+Type=oneshot
+ExecStart=/opt/stacks/chess-db/backup/backup.sh
