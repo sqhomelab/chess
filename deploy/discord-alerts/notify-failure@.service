@@ -1,0 +1,6 @@
+[Unit]
+Description=Discord alert for failed %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/notify-discord.sh "FAILED: %i"
