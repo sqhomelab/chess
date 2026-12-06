@@ -1,14 +1,17 @@
-# chess-analytics
+]133;C]133;C]133;C# chess-analytics
 
 Personal chess.com game analysis system. Pulls full game history, runs
-Stockfish analysis in two tiers, tags common blunder motifs, tracks opening
-performance, and flags whether specific mistakes are recurring over time.
-Dashboard served behind Traefik on homelab.
+Stockfish analysis, tags common blunder motifs, tracks opening performance,
+and shows results in a Streamlit stats dashboard.
+Dashboard runs on the homelab (port 8501, LAN and Tailscale); it may move
+behind Traefik later.
 
-**Status:** actively building. Ingestion complete (16,391 games / 1,129,833
-moves pulled from chess.com). Tier 1 Stockfish analysis ~complete (500-game
-baseline). Clock-time backfill in progress. See `runbooks/procedures/` for
-the running decisions log.
+**Status:** running. About 17.5K games ingested; a nightly timer pulls new
+games, backfills clocks, analyzes them and refreshes the game_summary view.
+All Stockfish analysis is a single depth-16 pass. The motif classifier has
+been run across all analyzed games. Backups go to B2 via restic, and
+Discord alerts report job success and failure. See `runbooks/reference/`
+and `runbooks/procedures/` (the July files there are a historical decisions log).
 
 ## Scope (v1)
 
@@ -16,17 +19,12 @@ the running decisions log.
   stored in Postgres (dedicated `chess-db` instance, separate from Immich,
   same host). Raw PGN stored per-game (`games.pgn`) -- no need to re-fetch
   from chess.com for anything derivable from PGN (e.g. clock times).
-- **Tier 1 analysis:** DONE (~500-game baseline, shallow Stockfish pass).
-- **Tier 2 analysis:** NOT STARTED. Deep, depth-capped, checkpointed
-  Stockfish pass across full 16,391-game history, to run as a background
-  job once tier 1 completes. Immich ML concurrency limited (not fully
-  paused) for the duration on a 2015 quad-core homelab box; expected
-  1-3 weeks continuous.
-- **Clock-time data:** IN PROGRESS. chess.com's PGN includes `%clk`
-  annotations (confirmed present, decimal-second precision); backfill
-  script (`ingestion/03_clock_backfill.py`) parses these from the
-  already-stored `games.pgn` into a new `moves.clock_seconds` column --
-  needed for time-trouble-loss analysis.
+- **Stockfish analysis:** DONE. Single depth-16 pass over all games (tiers
+  merged on 2026-12-05, so every `move_analysis` row is tier 2). The nightly
+  job analyzes new games.
+- **Clock-time data:** DONE. `%clk` is parsed from `games.pgn` into
+  `moves.clock_seconds` by `ingestion/03_clock_backfill.py`; the nightly job
+  backfills only games with NULL clocks (8 games have no `%clk`).
 - **Opening stats:** DONE (basic), color-split by white/black added
   2026-07-25. Currently uses chess.com's own `eco_code`/`eco_name` per
   game, not a separate lichess-org ECO mapping -- gated on N>=30
@@ -38,19 +36,21 @@ the running decisions log.
   stored side-to-move-relative (not White-relative) in this schema;
   module accounts for this. Needed for eval-swing / comeback / throw
   stats, not yet built on top of this.
-- **Motif detection:** NOT STARTED. `blunder_motifs` table exists in
-  schema but is unpopulated. Planned: heuristic detectors for fork,
-  pin/skewer, hanging piece, back-rank weakness, discovered attack, read
-  off existing `move_analysis` eval data (no Stockfish re-run needed).
-  Unmatched blunders tagged generic rather than force-fit.
+- **Motif detection:** DONE (v1). `analysis/04_motif_classifier.py` tags
+  hanging_piece and fork on both players' moves (thresholds 50 cp mistake,
+  100 cp blunder), run across all analyzed games. Most blunders remain
+  untagged and mates are not tagged. Run with `--tier 2`; it deletes and
+  re-inserts the tags for that tier.
 - **Opening explorer:** NOT STARTED. Needs a new position-indexed table
   (keyed by FEN-prefix or move-sequence) -- not covered by current schema.
   Biggest single remaining schema lift.
 - **Drift detection:** NOT STARTED. Per-motif blunder rate by month,
   flags flat/rising trends.
-- **Dashboard:** NOT STARTED. Streamlit (player stats, CPL/accuracy,
-  opening explorer, training recommendations/coaching logic) + Grafana
-  (ops-only: tier-2 progress, ingestion health, DB size).
+- **Dashboard:** DONE (v1). Streamlit stats dashboard (tabs: Overview, How I
+  lose, Missed chances, Openings) reads the `game_summary` materialized view
+  through a limited Postgres role. Runs as container `chess-dashboard` on port
+  8501. The puzzle queue and coaching logic were dropped. Grafana ops panels
+  are not built; Discord alerts cover job status.
 - **Data retention:** full history ingested and kept; games tagged with a
   `skill_era` field (currently date-threshold based).
 
@@ -69,9 +69,14 @@ the running decisions log.
 ## Stack
 
 - Python (venv + pip)
-- Postgres (dedicated instance, not shared with Immich)
+- Postgres 16 (alpine image, dedicated instance separate from Immich)
 - python-chess + Stockfish
-- Dashboard behind existing Traefik setup
+- Streamlit dashboard (container, port 8501; may move behind Traefik later)
+
+## Future (light, no date)
+
+- Migrate Postgres from the alpine image to a Debian-based image, on 16 or whichever major is best at the time. Use pg_dump and restore into a new container, not a data-directory copy (musl vs glibc collations).
+- Possibly put the dashboard behind Traefik.
 
 ## License
 
