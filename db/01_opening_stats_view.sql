@@ -1,7 +1,8 @@
 -- Replaces the color-blind opening_stats view with a color-split version.
--- Safe to run directly: CREATE OR REPLACE, no data loss, no dependents.
+-- Rebuild-safe: schema.sql creates an older opening_stats, so DROP + CREATE replaces it. No data lost (views hold none). Check dependents before running on live.
 
-CREATE OR REPLACE VIEW opening_stats AS
+DROP VIEW IF EXISTS opening_stats;
+CREATE VIEW opening_stats AS
 WITH per_game AS (
     SELECT
         eco_code,
