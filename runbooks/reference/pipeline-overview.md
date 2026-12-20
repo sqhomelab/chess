@@ -17,7 +17,7 @@
 ## Data model (short)
 - games, moves, move_analysis (all tier 2 since the 2026-12-05 merge), blunder_motifs, analysis_checkpoints.
 - game_summary: materialized view, one row per game from my side. Refreshed nightly.
-- puzzle_candidates no longer exists live. Legacy puzzle_reviews table (9 rows) still exists live and is not defined in db/*.sql.
+- Puzzle app removed: puzzle_candidates and puzzle_reviews were dropped from the live DB on 2026-12-20.
 
 ## Manual jobs
 - Motif classifier: analysis/04_motif_classifier.py --tier 2. It deletes and re-inserts that tier's tags, so --limit is not a safe dry run. Run in tmux, venv on, nice 19.
