@@ -39,7 +39,7 @@ DB_USER = os.environ["CHESS_DB_USER"]
 DB_NAME = os.environ["CHESS_DB_NAME"]
 DB_HOST = os.environ.get("CHESS_DB_HOST", "localhost")
 DB_PORT = os.environ.get("CHESS_DB_PORT", "5433")
-DB_PASSWORD = os.environ.get("CHESS_DB_PASSWORD")  # <-- confirm this var name against .env
+DB_PASSWORD = os.environ.get("CHESS_DB_PASSWORD")
 
 CLK_RE = re.compile(r"\[%clk\s+(\d+):(\d{2}):(\d{2}(?:\.\d+)?)\]")
 
